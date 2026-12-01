@@ -68,11 +68,11 @@ function Montage([string[]]$Files, [string]$Out) {
   $o.Save($Out); $g.Dispose(); $o.Dispose()
 }
 
-# Reiter (Osz 3 = gleich wie Osz 1/2, ausgelassen): Index, deutscher und englischer Doku-Name
-$tabs = @(@(0,'schnell','quick'), @(1,'grain','grain'), @(2,'samples','samples'), @(3,'osz','osc'), @(4,'osz2','osc2'),
-  @(6,'filter','filter'), @(7,'modulation','modulation'), @(8,'lfo','lfo'), @(9,'timing','timing'),
-  @(10,'effekte','effects'), @(11,'echo_hall','echo_reverb'), @(12,'summe','master'), @(13,'extras','extras'),
-  @(14,'mischpult','mixer'), @(15,'leistung','performance'))
+# Reiter: Index (bei Oszillatoren mit ':Seite'), deutscher und englischer Doku-Name; Osz 3 = wie Osz 1/2, ausgelassen
+$tabs = @(@('0','schnell','quick'), @('1','grain','grain'), @('2','samples','samples'), @('3:1','osz','osc'), @('3:2','osz2','osc2'),
+  @('4','filter','filter'), @('5','modulation','modulation'), @('6','lfo','lfo'), @('7','timing','timing'),
+  @('8','effekte','effects'), @('9','echo_hall','echo_reverb'), @('10','summe','master'), @('11','extras','extras'),
+  @('12','mischpult','mixer'), @('13','leistung','performance'))
 $scales = @(100); if ($Check125) { $scales += 125 }
 foreach ($sc in $scales) {
   [IO.File]::WriteAllText("$bin\Fenstergroesse.txt", "$sc")
@@ -83,10 +83,11 @@ foreach ($sc in $scales) {
     if ($lang -eq 'en') { $env:GRANULAR_LANGTEST = 'en' } else { $env:GRANULAR_LANGTEST = '' }
     $files = @()
     foreach ($t in $tabs) {
-      $env:GRANULAR_TAB = "$($t[0])"
+      $tp = "$($t[0])".Split(':'); $env:GRANULAR_TAB = $tp[0]
+      if ($tp.Count -gt 1) { $env:GRANULAR_OSCPAGE = $tp[1] } else { $env:GRANULAR_OSCPAGE = '' }
       if ($Doc -and $sc -eq 100 -and $t[1] -ne 'osz2') {
         if ($lang -eq 'de') { $f = "$de\$($t[1]).png" } else { $f = "$de\en\$($t[2]).png" }
-      } else { $f = "$chk\s${sc}_${lang}_$($t[0]).png" }
+      } else { $f = "$chk\s${sc}_${lang}_$($t[0].Replace(':','_')).png" }
       Shot $f; $files += $f
     }
     $env:GRANULAR_TAB = ''

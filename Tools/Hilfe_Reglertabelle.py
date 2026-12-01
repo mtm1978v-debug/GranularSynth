@@ -30,6 +30,7 @@ TABS = [
  ("Alle Noten aus", "beendet sofort alle klingenden Noten (Notbremse)."),
  ("Okt - / Okt +", "verschiebt die PC-Tastatur und die Klaviatur um eine Oktave; dazwischen steht die aktuelle Oktave."),
  ("Preset w\u00e4hlen, < >", "Preset aus der Liste laden bzw. bl\u00e4ttern."),
+ ("Vorhören", "Symbol neben den Pfeilen: beim Blättern mit < > spielt jedes Preset kurz ein C4 an (bernsteinfarben = an, wird gemerkt). Im DAW-Projekt erklingt der Ton auf der Spur."),
  ("Speichern…", "aktuelle Einstellung als Preset speichern; eigene T\u00f6ne werden nach \u201eEigene Töne\u201c kopiert. Dateityp \u201emit eingebetteten Samples\u201c: alle benutzten Samples (Haupt-Sample, Klang B, Zonen) kommen mit in die Preset-Datei - eine Datei zum Weitergeben. Auf einem anderen Rechner werden fehlende Samples beim Laden nach \u201eEigene Töne\u201c ausgepackt. Die Wahl wird gemerkt; ältere Versionen laden solche Presets auch (ohne Auspacken). Nach dem Speichern steht der neue Name in der Presetliste."),
  ("CLIP / MIDI", "leuchten bei \u00dcbersteuerung bzw. bei jedem empfangenen MIDI-Ereignis."),
  ("Info", "Klartext, was beim Tastendruck passiert, dazu das Trigger-Protokoll (Noten, R\u00e4der, Ereignisse, Einmal-LFOs) live."),
@@ -84,7 +85,7 @@ TABS = [
  ("Aufnahme", "nimmt den Sidechain-Eingang auf (bis 60 s) und l\u00e4dt ihn als Hauptsample (WAV in Eigene Toene)."),
  ("Feedback-Resampling: an / Anteil neu / Durchlauf / Im Takt", "solange eine Taste gehalten wird, wird das Gespielte (mit Effekten und Hall) nach jedem Durchlauf zur neuen Grain-Quelle - der Klang entwickelt sich, je l\u00e4nger man h\u00e4lt. Jeder neue Anschlag beginnt wieder beim Original. Durchlauf: L\u00e4nge frei (0,25-8 s) oder im Takt (1/4 bis 2 Takte). Anteil neu: 100 % ersetzt jedes Mal ganz, wenig mischt behutsam bei. Die Tonh\u00f6he bleibt stehen (die gespielte Taste wird verrechnet), Pegel und Bass werden ausgeglichen, die Schleife ist nahtlos \u00fcberblendet."),
 ]),
-("Reiter Osz 1 / Osz 2 / Osz 3", [
+("Reiter Oszillatoren (Umschalter 1 / 2 / 3)", [
  ("Oszillator an", "drei gleich aufgebaute Oszillatoren, jeder spielt jede Note mit - einzeln einschaltbar und schichtbar (z.B. zwei verstimmte S\u00e4gez\u00e4hne + Sub-Sinus)."),
  ("Welle", "Sinus, Dreieck, S\u00e4ge, Rechteck, FM (zwei Sinus), Rauschen."),
  ("Gezeichnet / Zeichnen …", "eigene Welle: Haken an = der Oszillator spielt statt \"Welle\" die gezeichnete Form. \"Zeichnen …\" \u00f6ffnet die Zeichenfl\u00e4che: eine Periode mit der Maus zeichnen (Rechtsklick = 0), Grundformen (Sinus, Dreieck, S\u00e4ge, Rechteck, Puls, Zufall, Umkehren) als Ausgangspunkt, Gl\u00e4ttung 0-100 % rundet die Obert\u00f6ne ab (100 % = fast Sinus). Gespielt wird bandbegrenzt - keine Spiegelfrequenzen, auch hoch oben; Sync, Unison, H\u00fcllkurve und Filter wirken wie gewohnt. Wird mit dem Preset gespeichert."),
@@ -113,7 +114,7 @@ TABS = [
 ]),
 ("Reiter LFO 1-8 / Trigger", [
  ("LFO 1 bis 8: Rate, Form, Sync", "langsame Schwingung (Sinus, Dreieck, S\u00e4ge, Rechteck, Zufall, Frei); Sync = im Takt des Hosts. Klick auf die Grafik \u00f6ffnet die freie Form. Umschalter unten rechts: LFO 1-4 / LFO 5-8 (in Klammern: benutzte LFOs 5-8; unbenutzte kosten keine Rechenzeit)."),
- ("Freie Form: Klaviatur, Gl\u00e4ttung", "im Fenster der freien Form (Klick auf die LFO-Grafik): im Modus Halbt\u00f6ne zeigt links eine Klaviatur, welche Note jede Stufe spielt (Bezugston = die Taste, die du spielst; jedes C mit Oktave), die Stufen tragen den Notennamen. Gl\u00e4ttung 0-100 %: 0 % = harte Stufen (jeder Ton steht), wenig = kurzes Gleiten von Ton zu Ton, 100 % = runde Kurve; die helle Linie zeigt den echten Verlauf. Leiste \u201eGleiten\u201c unter den Stufen: Klick l\u00e4sst eine einzelne Stufe vom vorigen Ton her\u00fcbergleiten (wie Slide am Step-Sequencer), die anderen springen weiter hart. Wird mit dem Preset gespeichert."),
+ ("Freie Form: Klaviatur, Gl\u00e4ttung", "im Fenster der freien Form (Klick auf die LFO-Grafik): im Modus Halbt\u00f6ne zeigt links eine Klaviatur, welche Note jede Stufe spielt (Bezugston = die Taste, die du spielst; jedes C mit Oktave), die Stufen tragen den Notennamen. Gl\u00e4ttung 0-100 %: 0 % = harte Stufen (jeder Ton steht), wenig = kurzes Gleiten von Ton zu Ton, 100 % = runde Kurve; die helle Linie zeigt den echten Verlauf. Leiste \u201eGleiten\u201c unter den Stufen: Klick l\u00e4sst eine einzelne Stufe vom vorigen Ton her\u00fcbergleiten (wie Slide am Step-Sequencer), die anderen springen weiter hart. Strg + Klick in der Leiste schaltet die Länge der Stufe durch (100/75/50/25 %): danach schweigt der Klang bis zur nächsten Stufe, abgedunkelt dargestellt - kurz = staccato, 100 % = gebunden. Wird mit dem Preset gespeichert."),
  ("Einmal", "der LFO l\u00e4uft nur einen Durchgang und bleibt dann stehen (Melodien, Effekt-Einsatz)."),
  ("Neustart", "frei, Note an, Note aus, an + aus, Ende Partner-LFO (Einmal), Sidechain-Trigger, SC-Ton > Schwelle, Schwellen-Tor \u00f6ffnet, Ruhe, Ausgang > Schwelle."),
  ("Partner", "welcher LFO mit seinem Einmal-Ende das Ereignis \"Ende Partner-LFO (Einmal)\" auslöst - für Start und Stopp. Vorgabe: 1 und 2 bzw. 3 und 4 gegenseitig; beliebige Ketten möglich (z.B. 1 → 2 → 3 → 4). Der Partner muss auf \"Einmal\" stehen. Nur aktiv, wenn Start oder Stopp dieses Ereignis nutzt."),
@@ -178,7 +179,7 @@ TABS = [
  ("Zeiger / Laufzeit", "geschätzte Gesamtlast und gemessene Rechenzeit im Host (Aufrufe/s, Anteil am Puffer, Spitzenwert)."),
 ]),]
 
-NO = {"Sprache / Language", "Freie Form: Klaviatur, Gl\u00e4ttung", "Zonen 1-3", "Aufnahme", "Kategorie / Stern", "Wiederholen", "Lastliste", "Zeiger / Laufzeit", "Audio laden...", "Alle Noten aus", "Okt - / Okt +", "Preset w\u00e4hlen, < >", "Speichern...", "CLIP / MIDI",
+NO = {"Sprache / Language", "Freie Form: Klaviatur, Gl\u00e4ttung", "Zonen 1-3", "Aufnahme", "Kategorie / Stern", "Wiederholen", "Lastliste", "Zeiger / Laufzeit", "Audio laden...", "Alle Noten aus", "Okt - / Okt +", "Preset w\u00e4hlen, < >", "Vorhören", "Speichern...", "CLIP / MIDI",
       "Info", "Erklärungen", "Hilfe", "Statuszeile", "Autoplay, Haken \u201ealle\u201c", "Variieren / St\u00e4rke / Variieren in", "A/B", "Spektrum", "Kurve", "Leuchten",
       "Ziel B merken / laden / l\u00f6schen", "A <-> B tauschen"}
 PART = {"Bend / Mod": "MIDI", "Latch": "Arp Latch", "Arpeggiator": "ja (Muster: nein)", "LFO 1 bis 8: Rate, Form, Sync": "ja (freie Form: nein)",

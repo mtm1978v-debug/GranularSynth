@@ -145,7 +145,13 @@ type
     FLoadList: TLoadList;
     FLoadGauge: TLoadGauge;
     FDlyMsIdx: array[0..DLY_EVENT_COUNT - 1] of Integer;   // ms-Regler (ausgegraut, wenn ein Notenwert gilt)
-    FTabOsc: array[0..OSC_COUNT - 1] of TTabSheet;
+    FTabOsc: array[0..OSC_COUNT - 1] of TTabSheet;   // ein Reiter: alle drei Eintraege zeigen auf denselben
+    FOscArea: array[0..OSC_COUNT - 1] of TPanel;      // Inhalt je Oszillator, sichtbar nur der gewaehlte
+    FOscPage: Integer;
+    FPreviewBtn: TButton;          // Vorhoeren beim Blaettern an/aus
+    FPreviewOn: Boolean;
+    FPreviewTimer: TTimer;
+    FPreviewNote: Integer;
     FMixMeters: array[0..MIX_METERS - 1] of TMixMeter;   // Pegel neben den Mischpult-Fadern
     FEqView: TEqView;
     FCompCurve: TCompCurveView;
@@ -380,6 +386,7 @@ type
     procedure BuildInfoScreens;
     procedure InfoScreenClick(Sender: TObject);
     procedure UpdateInfoHover;
+    procedure SaveInfoSettings;
     procedure AlignInfoRows;
     procedure AddTitleGaps;
     procedure MeasureTabSwitch;
@@ -416,6 +423,10 @@ type
     procedure MatPageClick(Sender: TObject);
     procedure BuildLfoPanel(AParent: TWinControl; K, Y, W: Integer);
     procedure LfoPageClick(Sender: TObject);
+    procedure OscPageClick(Sender: TObject);
+    procedure PreviewTimerTick(Sender: TObject);
+    procedure PreviewToggleClick(Sender: TObject);
+    procedure ShowOscPage(K: Integer);
     procedure UpdateLfoPageCaptions;
     procedure UpdateMatrixPageCaptions;
     procedure UpdateMacroTargets;
@@ -574,6 +585,7 @@ begin
   inherited Create(AOwner);
   FEngine := AEngine;
   FOctave := 4;
+  FPreviewNote := -1;
   FScaleF := 1;
   FShowInfo := False;
   for I := 0 to High(FKeyNote) do
@@ -2146,11 +2158,17 @@ begin
   FPresetPrev := MakeButton('<', 418, 24, PresetStepClick);
   FPresetPrev.Icon := eiPrev;
   FPresetPrev.IconOnly := True;
-  FPresetCombo.SetBounds(444, 8, 200, 21);
+  FPresetCombo.SetBounds(444, 8, 172, 21);
   FPresetCombo.DropDownCount := 30;
   FPresetCombo.TabStop := False;
   FPresetCombo.OnChange := PresetComboChange;
-  FPresetNext := MakeButton('>', 646, 24, PresetStepClick);
+  FPresetNext := MakeButton('>', 618, 24, PresetStepClick);
+  // Vorhoeren beim Blaettern: spielt nach jedem Presetwechsel mit < > kurz ein C4 an (Schalter, gemerkt)
+  FPreviewBtn := MakeButton(Tr('Vorhören'), 646, 24, PreviewToggleClick);
+  FPreviewBtn.Icon := eiPlay;
+  FPreviewBtn.IconOnly := True;
+  FPreviewBtn.Hint := Tr('Vorhören: beim Blättern mit < > spielt jedes Preset kurz ein C4 an (bernsteinfarben = an)');
+  FPreviewBtn.ShowHint := True;
   FPresetNext.Icon := eiNext;
   FPresetNext.IconOnly := True;
   FPresetFav := MakeButton('☆', 674, 26, PresetFavClick);
@@ -2287,12 +2305,12 @@ begin
   FTabSamples := TTabSheet.Create(Self);
   FTabSamples.PageControl := FPages;
   FTabSamples.Caption := Tr('   Samples   ');
-  for var OI := 0 to OSC_COUNT - 1 do
-  begin
-    FTabOsc[OI] := TTabSheet.Create(Self);
-    FTabOsc[OI].PageControl := FPages;
-    FTabOsc[OI].Caption := Format(Tr('  Osz %d  '), [OI + 1]);
-  end;
+  // ein Reiter fuer alle drei Oszillatoren (Umschalter 1 / 2 / 3 oben) - FTabOsc[1..2] zeigen auf denselben
+  FTabOsc[0] := TTabSheet.Create(Self);
+  FTabOsc[0].PageControl := FPages;
+  FTabOsc[0].Caption := Tr('  Oszillatoren  ');
+  for var OI := 1 to OSC_COUNT - 1 do
+    FTabOsc[OI] := FTabOsc[0];
   FTabFlt := TTabSheet.Create(Self);
   FTabFlt.PageControl := FPages;
   FTabFlt.Caption := Tr('   Filter   ');
@@ -2372,6 +2390,8 @@ begin
   ApplyCaptionHints;
   ShowMatrixPage(0);
   ShowLfoPage(0);
+  // Testhilfe: GRANULAR_OSCPAGE=1..3 zeigt im Reiter Oszillatoren gleich diesen Oszillator
+  ShowOscPage(StrToIntDef(GetEnvironmentVariable('GRANULAR_OSCPAGE'), 1) - 1);
   FPages.ActivePage := FTabSynth;
 
   FTimer := TTimer.Create(Self);
@@ -3034,8 +3054,9 @@ begin
   B.ShowHint := True;
   B.OnMouseDown := ArpMidiMouseDown;
 
-  AddParam(PH, Ord(gpScale), 8, 24, 90, 0, 180);
-  AddParam(PH, Ord(gpScaleRoot), 8, 24 + ROW_H, 90, 0, 80);
+  // rechte Kante der Listen = rechter Rand minus 12 (wie links und wie die Displays): eine Linie mit Halten
+  AddStretch(FBindings[AddParam(PH, Ord(gpScale), 8, 24, 90, 0, 180)].Combo, 12);
+  AddStretch(FBindings[AddParam(PH, Ord(gpScaleRoot), 8, 24 + ROW_H, 90, 0, 80)].Combo, 12);
   AddParam(PH, Ord(gpScaleKeys), 100, 24 + 2 * ROW_H, 0, 0, 0, Tr('Weiße Tasten = Tonleiter'));
   Hint(PH, 24 + 3 * ROW_H + 6, 84,
     Tr('Jeder Ton (Keyboard, DAW, Arp, LFO) rastet auf die Tonleiter ein. Weiße Tasten = Tonleiter: ' +
@@ -3053,6 +3074,7 @@ begin
   FLangCombo.Parent := PH;
   FLangCombo.Style := csDropDownList;
   FLangCombo.SetBounds(130, 24 + 3 * ROW_H + 6 + 86, 150, 21);
+  AddStretch(FLangCombo, 12);
   FLangCombo.TabStop := False;
   FLangCombo.Items.Assign(FLangNames);
   FLangCombo.ItemIndex := Max(0, FLangCodes.IndexOf(LangCode));
@@ -3068,6 +3090,7 @@ begin
   FScaleCombo.Parent := PH;
   FScaleCombo.Style := csDropDownList;
   FScaleCombo.SetBounds(130, 24 + 3 * ROW_H + 6 + 116, 150, 21);
+  AddStretch(FScaleCombo, 12);
   FScaleCombo.TabStop := False;
   for I := 0 to High(UI_SCALES) do
   begin
@@ -3668,6 +3691,7 @@ begin
     Exit;                                       // alle Texte an: Klick aendert nichts
   S.Pinned := not S.Pinned;                      // an: bleibt hell; aus: dimmt ab, geht beim Verlassen aus
   S.HoverT := 0;
+  SaveInfoSettings;                              // festgehaltene Displays bleiben auch nach dem Neustart
 end;
 
 procedure TGranularEditor.ApplyInfoMode;
@@ -3730,17 +3754,31 @@ begin
   end;
 end;
 
+{ Einstellung der Erklaer-Displays speichern: an/aus und welche festgehalten sind (gilt je Plugin-Ordner) }
+procedure TGranularEditor.SaveInfoSettings;
+var
+  I: Integer;
+  Pins: string;
+begin
+  if FBaseDir = '' then
+    Exit;
+  Pins := '';
+  for I := 0 to High(FInfoItems) do
+    if (FInfoItems[I].Screen <> nil) and TInfoScreen(FInfoItems[I].Screen).Pinned then
+      Pins := Pins + IfThen(Pins <> '', ',', '') + IntToStr(I);
+  try
+    TFile.WriteAllText(FBaseDir + INFO_FILE, IfThen(FShowInfo, '1', '0') + sLineBreak + Pins);
+  except
+    // schreibgeschuetzter Plugin-Ordner: Einstellung gilt nur bis zum Schliessen
+  end;
+end;
+
 procedure TGranularEditor.InfoToggleClick(Sender: TObject);
 begin
   FShowInfo := not FShowInfo;
   if FInfoBtn <> nil then
     FInfoBtn.Active := FShowInfo;                // die Displays blenden ueber den Timer weich um
-  if FBaseDir <> '' then
-    try
-      TFile.WriteAllText(FBaseDir + INFO_FILE, IfThen(FShowInfo, '1', '0'));
-    except
-      // schreibgeschuetzter Plugin-Ordner: Einstellung gilt nur bis zum Schliessen
-    end;
+  SaveInfoSettings;
 end;
 
 procedure TGranularEditor.InfoClick(Sender: TObject);
@@ -3794,7 +3832,7 @@ begin
   FTrigPanel.Parent := Area;
   FTrigPanel.SetBounds(364, 0, 330, 183);
   AddStretch(FTrigPanel, 0);
-  L.SetBounds(8, 56, 314, 116);
+  L.SetBounds(8, 72, 314, 100);   // Display 12 px unter den Knoepfen (inkl. Titel-Luft)
   AddStretch(L, 8);
   L.AutoSize := False;
   L.WordWrap := True;
@@ -3858,6 +3896,32 @@ end;
 procedure TGranularEditor.LfoPageClick(Sender: TObject);
 begin
   ShowLfoPage((Sender as TComponent).Tag);
+end;
+
+{ Reiter Oszillatoren: einen der drei zeigen; der gewaehlte Knopf ist bernsteinfarben }
+procedure TGranularEditor.ShowOscPage(K: Integer);
+var
+  I: Integer;
+begin
+  K := EnsureRange(K, 0, OSC_COUNT - 1);
+  FOscPage := K;
+  if FPages.HandleAllocated then
+    SendMessage(FPages.Handle, WM_SETREDRAW, 0, 0);
+  try
+    for I := 0 to OSC_COUNT - 1 do
+      FOscArea[I].Visible := I = K;
+  finally
+    if FPages.HandleAllocated then
+    begin
+      SendMessage(FPages.Handle, WM_SETREDRAW, 1, 0);
+      RedrawWindow(FPages.Handle, nil, 0, RDW_ERASE or RDW_FRAME or RDW_INVALIDATE or RDW_ALLCHILDREN);
+    end;
+  end;
+end;
+
+procedure TGranularEditor.OscPageClick(Sender: TObject);
+begin
+  ShowOscPage((Sender as TComponent).Tag);
 end;
 
 { "LFO 1-4" / "LFO 5-8 (2 benutzt)": benutzt = von der Matrix, dem Tor oder als Partner gebraucht;
@@ -3995,12 +4059,29 @@ begin
 
   Area := TPanel.Create(Self);
   Area.Parent := FTabOsc[O];
+  FOscArea[O] := Area;
+  Area.Visible := O = 0;
   Area.Align := alClient;
   Area.BevelOuter := bvNone;
   Area.ParentBackground := False;
   Area.Color := AREA_BG;
-  P0 := MakePanel(Area, alLeft, Format(Tr('Oszillator %d (zusätzlich zu den Grains, je Note)'), [O + 1]));
+  P0 := MakePanel(Area, alLeft, Tr('Oszillator (je Note)'));
   P0.Width := 480;
+  // Umschalter Osz 1 / 2 / 3 rechts in der Kopfzeile (wie die Seiten der Modulationsmatrix); der eigene leuchtet
+  for I := 0 to OSC_COUNT - 1 do
+    with TButton.Create(Self) do
+    begin
+      Parent := P0;
+      SetBounds(0, 1, 60, 20);
+      AddStretch(TControl(Self.Components[Self.ComponentCount - 1]), 34 + (OSC_COUNT - 1 - I) * 64, True);   // Lampe oben rechts frei
+      Caption := Format(Tr('Osz %d'), [I + 1]);
+      Tag := I;
+      TabStop := False;
+      Active := I = O;
+      OnClick := OscPageClick;
+      Hint := Tr('Oszillator wählen (alle drei sind gleich aufgebaut und klingen zusammen)');
+      ShowHint := True;
+    end;
   P2 := MakePanel(Area, alRight, Format(Tr('Eigener Filter (nur Oszillator %d)'), [O + 1]));
   P2.Width := 400;
   for I := 0 to High(OFlt) do
@@ -5593,7 +5674,7 @@ begin
 
     FFreeView[K] := TFreeLfoView.Create(Frm, FEngine, K);
     FFreeView[K].Parent := P;
-    FFreeView[K].Hint := Tr('Linksklick: Stufe setzen (Ziehen zeichnet). Rechtsklick: Pause an/aus. Leiste unten: Gleiten');
+    FFreeView[K].Hint := Tr('Linksklick: Stufe setzen (Ziehen zeichnet). Rechtsklick: Pause an/aus. Leiste unten: Gleiten, Strg+Klick: Länge 100/75/50/25 %');
     FFreeView[K].ShowHint := True;
     FFreeView[K].SetBounds(8, 84, P.ClientWidth - 16, P.ClientHeight - 84 - 76);
     FFreeView[K].Anchors := [akLeft, akTop, akRight, akBottom];
@@ -8144,7 +8225,7 @@ begin
   end;
   if FMainTick mod 4 = 0 then
     for I := 0 to OSC_COUNT - 1 do
-      if (FPages.ActivePage = FTabOsc[I]) and (FOscPreview[I] <> nil) then
+      if (FPages.ActivePage = FTabOsc[0]) and (I = FOscPage) and (FOscPreview[I] <> nil) then
         FOscPreview[I].Poll;
   if FPages.ActivePage = FTabMod then
   begin
@@ -8190,10 +8271,9 @@ begin
     FEchoView.CheckKey;
     FHallView.CheckKey;
   end
-  else if (FPages.ActivePage = FTabOsc[0]) or (FPages.ActivePage = FTabOsc[1]) or
-          (FPages.ActivePage = FTabOsc[2]) then
+  else if FPages.ActivePage = FTabOsc[0] then
   begin
-    O := FPages.ActivePage.PageIndex - FTabOsc[0].PageIndex;
+    O := FOscPage;
     // Welle / Gezeichnet ausgrauen, wenn etwas Vorrangiges spielt: Wavetable > Zeichnung > Welle
     PC := 0;
     if (FEngine.GetParam(Ord(OSC_P[O].WtOn)) >= 0.5) and (FEngine.WtFrameCount(O) > 0) then
@@ -8445,6 +8525,10 @@ begin
 end;
 
 procedure TGranularEditor.SetBaseDir(const Value: string);
+var
+  Lines: TArray<string>;
+  Tok: string;
+  N: Integer;
 begin
   if Value <> '' then
     FBaseDir := IncludeTrailingPathDelimiter(Value)
@@ -8452,8 +8536,28 @@ begin
     FBaseDir := '';
   // Erklaertexte: Einstellung je Plugin-Ordner (Datei mit "1" = an), sonst aus
   try
-    FShowInfo := (FBaseDir <> '') and FileExists(FBaseDir + INFO_FILE) and
-      (Trim(TFile.ReadAllText(FBaseDir + INFO_FILE)) = '1');     // ohne Einstellung: aus (Displays matt)
+    FPreviewOn := (FBaseDir <> '') and FileExists(FBaseDir + 'Vorhoeren.txt') and
+      (Trim(TFile.ReadAllText(FBaseDir + 'Vorhoeren.txt')) = '1');
+  except
+    FPreviewOn := False;
+  end;
+  if FPreviewBtn <> nil then
+    FPreviewBtn.Active := FPreviewOn;
+  // Zeile 1: Erklaerungen an (1) / aus (0, Standard); Zeile 2: festgehaltene Displays (Nummern, Komma)
+  FShowInfo := False;
+  try
+    if (FBaseDir <> '') and FileExists(FBaseDir + INFO_FILE) then
+    begin
+      Lines := TFile.ReadAllLines(FBaseDir + INFO_FILE);
+      FShowInfo := (Length(Lines) > 0) and (Trim(Lines[0]) = '1');
+      if Length(Lines) > 1 then
+        for Tok in Lines[1].Split([',']) do
+        begin
+          N := StrToIntDef(Trim(Tok), -1);
+          if (N >= 0) and (N <= High(FInfoItems)) and (FInfoItems[N].Screen <> nil) then
+            TInfoScreen(FInfoItems[N].Screen).Pinned := True;
+        end;
+    end;
   except
     FShowInfo := False;
   end;
@@ -8804,6 +8908,41 @@ begin
   end;
   FPresetCombo.ItemIndex := I;
   PresetComboChange(FPresetCombo);
+  if FPreviewOn then
+  begin
+    // kurz anspielen: vorige Vorhoer-Note beenden, neue Note, Timer laesst sie nach 0,7 s los
+    if FPreviewTimer = nil then
+    begin
+      FPreviewTimer := TTimer.Create(Self);
+      FPreviewTimer.Interval := 700;
+      FPreviewTimer.OnTimer := PreviewTimerTick;
+    end;
+    FPreviewTimer.Enabled := False;
+    if FPreviewNote >= 0 then
+      PlayNote(FPreviewNote, False);
+    FPreviewNote := 60;
+    PlayNote(FPreviewNote, True);
+    FPreviewTimer.Enabled := True;
+  end;
+end;
+
+procedure TGranularEditor.PreviewTimerTick(Sender: TObject);
+begin
+  FPreviewTimer.Enabled := False;
+  if FPreviewNote >= 0 then
+    PlayNote(FPreviewNote, False);
+  FPreviewNote := -1;
+end;
+
+procedure TGranularEditor.PreviewToggleClick(Sender: TObject);
+begin
+  FPreviewOn := not FPreviewOn;
+  FPreviewBtn.Active := FPreviewOn;
+  if FBaseDir <> '' then
+    try
+      TFile.WriteAllText(FBaseDir + 'Vorhoeren.txt', IfThen(FPreviewOn, '1', '0'));
+    except
+    end;
 end;
 
 { Speichern-Option 'Samples einbetten' merken (Datei im Plugin-Ordner) }

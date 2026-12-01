@@ -554,7 +554,7 @@ begin
       if L > 0 then
       begin
         FStatic.Font.Color := $00909090;
-        FStatic.Textout(2, H + 1, Tr('Gleiten / Pause'));
+        FStatic.Textout(2, H + 1, Tr('Gleiten / Pause / Länge'));
       end;
       for I := 0 to N - 1 do
       begin
@@ -568,6 +568,13 @@ begin
           FStatic.FillRectTS(X0 + 1, H + 1, X1, FullH - 1, $C0000000);
           FStatic.HorzLineS(X0 + 2, (H + FullH) div 2, X1 - 1, $FFB04040);
           Continue;
+        end;
+        if F.Gate[I] > 0 then
+        begin
+          // Gate-Laenge: der stumme Rest der Stufe oben abgedunkelt, in der Leiste ein Strich so lang wie der Ton
+          Px := X0 + 1 + Round((X1 - X0 - 1) * (4 - F.Gate[I]) * 0.25);
+          FStatic.FillRectTS(Px, 0, X1, H, $A0000000);
+          FStatic.HorzLineS(X0 + 2, H + 3, Px - 1, $FF60B0F0);
         end;
         if (F.Glide and (UInt64(1) shl I) <> 0) and (X1 - X0 >= 3) then
         begin
@@ -713,6 +720,13 @@ end;
 procedure TFreeLfoView.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   inherited;
+  if (Button = mbLeft) and (ssCtrl in Shift) and (X >= KeysW) and (LaneH > 0) and (Y >= Height - LaneH) then
+  begin
+    // Strg + Klick in der Leiste: Gate-Laenge der Stufe 100 -> 75 -> 50 -> 25 -> 100 %
+    Data.Gate[StepAt(X)] := (Data.Gate[StepAt(X)] + 1) mod 4;
+    Changed;
+    Exit;
+  end;
   if (Button in [mbLeft, mbRight]) and (X >= KeysW) and (LaneH > 0) and (Y >= Height - LaneH) then
   begin
     FLaneRest := Button = mbRight;

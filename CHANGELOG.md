@@ -6,6 +6,20 @@ Unter **Hinweis** steht, was sich für vorhandene Presets, Projekte oder die Ins
 
 ---
 
+## Version 2.31 – 01.12.2026
+
+### Neu
+- **Step-Sequencer: Länge je Stufe** (freie LFO-Form, Leiste unter den Stufen): Strg + Klick schaltet die Gate-Länge einer Stufe durch – 100, 75, 50 oder 25 %. Danach schweigt der Klang bis zur nächsten Stufe (staccato bis gebunden), der stumme Teil ist abgedunkelt. Zusammen mit Gleiten und Pausen je Stufe ergibt das Sequenzen wie an einem Analog-Sequencer. Wird mit dem Preset gespeichert; ältere Presets bleiben bei 100 %.
+- **Vorhören beim Blättern** (Symbol neben den Pfeilen < >): jedes Preset spielt beim Blättern kurz ein C4 an. Standard aus, die Wahl wird gemerkt.
+
+### Geändert
+- **Ein Reiter „Oszillatoren“** statt drei: Umschalter Osz 1 / 2 / 3 in der Kopfzeile, Inhalt unverändert. Die Leiste hat dadurch zwei Reiter weniger.
+- **Erklär-Displays:** festgehaltene Displays (Klick ins Display) bleiben auch nach dem Neustart festgehalten.
+- **Extras / Harmonie:** Die Auswahllisten enden rechts auf einer Linie mit den Displays (auch mit „Halten“ darunter).
+- **LFO 1-8 / Trigger:** Das Display „So arbeiten die LFOs“ hat Abstand zu den Umschaltknöpfen.
+
+---
+
 ## Version 2.30 – 13.11.2026
 
 ### Geändert

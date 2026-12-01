@@ -3347,6 +3347,35 @@ end;
   rastet in C-Moll ein (Taste E4 klingt als F4, gemessen mit YIN) }
 { Gleiten je Stufe (freier LFO): markierte Stufe rutscht vom vorigen Wert herueber, unmarkierte
   springen; Chunk speichert die Schalter nur, wenn welche gesetzt sind, und laedt sie wieder }
+{ Gate-Laenge je Stufe der freien Form: nach 50 % der Stufe schweigt der Klang; Speichern/Laden im Chunk }
+function CheckFreeGate: string;
+var
+  F: TFreeLfo;
+  E, E2: TGranularEngine;
+  D: TBytes;
+  Path: string;
+  Ok: Boolean;
+begin
+  FreeLfoDefault(F);
+  F.Mode := 0;
+  F.Steps := 4;
+  F.Gate[0] := 2;                                   // Stufe 1: 50 %
+  Ok := not FreeLfoRestAt(F, 0.05) and FreeLfoRestAt(F, 0.2) and not FreeLfoRestAt(F, 0.3);
+  E := TGranularEngine.Create;
+  E2 := TGranularEngine.Create;
+  try
+    E.FreeLfo[0].Gate[5] := 3;
+    D := SaveChunk(E, '');
+    Ok := Ok and LoadChunk(E2, D, Path) and (E2.FreeLfo[0].Gate[5] = 3) and (E2.FreeLfo[0].Gate[4] = 0);
+    E.FreeLfo[0].Gate[5] := 0;
+    Ok := Ok and (Length(SaveChunk(E, '')) < Length(D));   // ohne Gate kein neuer Abschnitt (Chunk wie bisher)
+  finally
+    E.Free;
+    E2.Free;
+  end;
+  Result := 'Gate-Laenge je Stufe (50 % Stille, Chunk FGAT nur wenn benutzt) -> ' + IfThen(Ok, 'OK', 'FEHLER');
+end;
+
 function CheckFreeGlide: string;
 var
   F: TFreeLfo;
@@ -4916,6 +4945,7 @@ begin
     Lap('CheckSampleEdit', CheckSampleEdit) + sLineBreak +
     Lap('CheckScaleKeys', CheckScaleKeys) + sLineBreak +
     Lap('CheckFreeGlide', CheckFreeGlide) + sLineBreak +
+    Lap('CheckFreeGate', CheckFreeGate) + sLineBreak +
     Lap('CheckVst3', CheckVst3) + sLineBreak +
     Lap('CheckLfo58', CheckLfo58) + sLineBreak +
     Lap('CheckUserMacros', CheckUserMacros) + sLineBreak +

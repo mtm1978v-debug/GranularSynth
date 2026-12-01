@@ -202,8 +202,8 @@ const
   { Programmversion: Banner-Text und VST-Versionsnummer (Major*1000 + Minor). Jedes Deploy: Nebenversion +1
     (Tools/bump_version.py), VST3-Unterstuetzung = Version 2.0 (--major) }
   APP_VERSION_MAJOR = 2;
-  APP_VERSION_MINOR = 30;
-  APP_VERSION = '2.30';
+  APP_VERSION_MINOR = 31;
+  APP_VERSION = '2.31';
   MOD_SLOTS = 32;
   MOD_SLOTS_V1 = 8;     // so viele Zeilen gab es bis Okt. 2026 (deren VST-Nummern liegen vor VST_ADDED)
   MATRIX_BASE = NAMED_COUNT;
@@ -902,6 +902,7 @@ type
     Smooth: Single;   // Nov. 2026: Glaettung der Stufen 0..1 (0 = harte Stufen, 1 = runde Kurve)
     Glide: UInt64;    // Nov. 2026: Bit I = Stufe I gleitet vom vorigen Wert herueber (wie Slide beim Sequencer)
     Rest: UInt64;     // Nov. 2026: Bit I = Stufe I ist eine Pause (Klang schweigt in dieser Stufe)
+    Gate: array[0..FREE_MAX_STEPS - 1] of Byte;   // Nov. 2026: Gate-Laenge je Stufe 0..3 = 100/75/50/25 %
   end;
   PFreeLfo = ^TFreeLfo;
 
@@ -1299,6 +1300,7 @@ begin
   F.Smooth := 0;
   F.Glide := 0;
   F.Rest := 0;
+  FillChar(F.Gate, SizeOf(F.Gate), 0);
   for I := 0 to FREE_MAX_STEPS - 1 do
     F.Step[I] := MELODY[I mod 8] / FREE_SEMIS;
   for I := 0 to FREE_DRAW_N - 1 do
@@ -1320,18 +1322,24 @@ begin
   D.Smooth := 0;
 end;
 
-{ Pause je Stufe: steht die Phase gerade in einer als Pause markierten Stufe? (nicht im Zeichen-Modus) }
+{ Pause je Stufe: steht die Phase gerade in einer als Pause markierten Stufe? (nicht im Zeichen-Modus)
+  Gate-Laenge: nach 75/50/25 % der Stufe schweigt der Klang bis zur naechsten Stufe (wie eine Pause) }
 function FreeLfoRestAt(const F: TFreeLfo; Phase: Double): Boolean;
 var
-  N, I: Integer;
+  N, I, G: Integer;
+  X: Double;
 begin
   Result := False;
-  if (F.Rest = 0) or (F.Mode = 2) then
+  if F.Mode = 2 then
     Exit;
   N := EnsureRange(F.Steps, 1, FREE_MAX_STEPS);
   Phase := Phase - Floor(Phase);
-  I := Min(Trunc(Phase * N), N - 1);
-  Result := F.Rest and (UInt64(1) shl I) <> 0;
+  X := Phase * N;
+  I := Min(Trunc(X), N - 1);
+  if F.Rest and (UInt64(1) shl I) <> 0 then
+    Exit(True);
+  G := F.Gate[I];
+  Result := (G > 0) and (X - I >= (4 - G) * 0.25);
 end;
 
 function FreeLfoValue(const F: TFreeLfo; Phase: Double): Single;

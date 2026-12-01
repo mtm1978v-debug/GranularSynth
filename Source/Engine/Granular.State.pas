@@ -107,6 +107,7 @@ const
   OSCW_MAGIC: array[0..3] of AnsiChar = ('O', 'S', 'C', 'W');   // Nov. 2026: gezeichnete Oszillator-Wellen
   FPAU_MAGIC: array[0..3] of AnsiChar = ('F', 'P', 'A', 'U');   // Nov. 2026: Pausen je Stufe der freien LFOs (nur wenn benutzt)
   FGLD_MAGIC: array[0..3] of AnsiChar = ('F', 'G', 'L', 'D');   // Nov. 2026: Gleiten je Stufe der freien LFOs (nur wenn benutzt)
+  FGAT_MAGIC: array[0..3] of AnsiChar = ('F', 'G', 'A', 'T');   // Nov. 2026: Gate-Laenge je Stufe der freien LFOs (ganz hinten, nur wenn benutzt)
   OSWT_MAGIC: array[0..3] of AnsiChar = ('O', 'S', 'W', 'T');   // Nov. 2026: Wavetable-Dateien der Oszillatoren (ganz hinten, nur wenn benutzt)
   MAX_STR = 4096;
 
@@ -139,7 +140,7 @@ end;
 function SaveChunk(Engine: TGranularEngine; const SamplePath: string): TBytes;
 var
   S: TBytesStream;
-  I, N: Integer;
+  I, K, N: Integer;
   V: Single;
   Info: TParamInfo;
   F: PFreeLfo;
@@ -279,6 +280,19 @@ begin
       S.WriteBuffer(N, 4);
       for I := 0 to OSC_COUNT - 1 do
         WriteStr(S, Engine.WtRef[I]);
+    end;
+    // Gate-Laenge je Stufe: nur schreiben, wenn eine Stufe kuerzer als 100 % ist (sonst Chunk wie bisher)
+    N := 0;
+    for I := 0 to FREE_LFO_COUNT - 1 do
+      for K := 0 to FREE_MAX_STEPS - 1 do
+        if Engine.FreeLfo[I].Gate[K] <> 0 then
+          N := FREE_LFO_COUNT;
+    if N > 0 then
+    begin
+      S.WriteBuffer(FGAT_MAGIC, 4);
+      S.WriteBuffer(N, 4);
+      for I := 0 to FREE_LFO_COUNT - 1 do
+        S.WriteBuffer(Engine.FreeLfo[I].Gate[0], FREE_MAX_STEPS);
     end;
     Result := Copy(S.Bytes, 0, S.Size);
   finally
@@ -686,6 +700,19 @@ begin
           Break;
         if K < OSC_COUNT then
           WtR[K] := ZS;
+      end;
+  end;
+  if (P + 8 <= Length(Data)) and CompareMem(@Data[P], @FGAT_MAGIC[0], 4) then
+  begin
+    Inc(P, 4);
+    if ReadInt(ZN) then
+      for K := 0 to Min(ZN, 64) - 1 do
+      begin
+        if P + FREE_MAX_STEPS > Length(Data) then
+          Break;
+        if K < FREE_LFO_COUNT then
+          Move(Data[P], Free[K].Gate[0], FREE_MAX_STEPS);
+        Inc(P, FREE_MAX_STEPS);
       end;
   end;
 
